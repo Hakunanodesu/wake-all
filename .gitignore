@@ -1,2 +1,6 @@
-apps/*
-!apps/.gitkeep
+bin/
+obj/
+.vs/
+publish/
+*.user
+*.suo

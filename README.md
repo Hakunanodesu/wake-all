@@ -1,35 +1,54 @@
-# wake-all
+# Wake All
 
-一次双击，启动某个文件夹里的全部软件快捷方式。
+配置软件启动组合，通过桌面右键菜单一次性打开整组软件。
+
+## 功能
+
+- 在主界面创建多个启动组合，向每个组合添加 `.exe` / `.lnk`
+- 保存后同步到桌面空白处右键：**Wake All → 各组合**
+- 点击某个组合即可一次性启动其中全部软件
+- 「打开 Wake All」可回到配置界面；也可卸载右键菜单（不删配置）
+
+## 要求
+
+- Windows 10/11
+- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)（开发与本地运行）
+
+## 开发运行
+
+```powershell
+dotnet run --project src/WakeAll
+```
+
+## 发布
+
+```powershell
+dotnet publish src/WakeAll -c Release -r win-x64 --self-contained false -o publish
+```
+
+运行 `publish\WakeAll.exe`。配置保存在 `%AppData%\WakeAll\config.json`。
+
+发布后请用发布目录中的 `WakeAll.exe` 打开一次并点击「保存并同步右键菜单」，确保右键命令指向该路径。
 
 ## 用法
 
-1. 把要一起打开的软件 **`.lnk` 快捷方式** 复制到 `apps\` 目录（可从开始菜单或桌面复制）。
-2. 双击 `wake-all.cmd`。
+1. 启动 Wake All
+2. 左侧新建组合，右侧添加要一起打开的软件
+3. 点击「保存并同步右键菜单」
+4. 在桌面空白处右键 → **Wake All** → 选择组合
 
-之后增删要启动的软件，只需在 `apps\` 里加减 `.lnk`，不必改脚本。
+## CLI
 
-## 目录结构
-
+```text
+WakeAll.exe                 # 打开配置界面
+WakeAll.exe launch <id>     # 静默启动指定组合（右键菜单使用）
 ```
+
+## 项目结构
+
+```text
 wake-all/
-  wake-all.cmd   # 启动入口：遍历 apps 下所有 .lnk 并 start
-  apps/          # 把目标软件的快捷方式放这里
+  WakeAll.slnx
+  src/WakeAll/              # WPF 主程序
+  README.md
 ```
-
-`apps` 与 `wake-all.cmd` 同级；脚本始终读取自己旁边的 `apps\`，不依赖当前工作目录。
-
-## 固定到桌面
-
-任选其一：
-
-- 右键 `wake-all.cmd` → **发送到** → **桌面快捷方式**
-- 或在桌面新建快捷方式，目标选本目录下的 `wake-all.cmd`
-
-日常只需双击桌面上的该快捷方式。
-
-## 说明
-
-- 只启动 `apps\` 根目录下的 `.lnk`，不递归子文件夹。
-- 不常驻后台、不开机自启。
-- 若 `apps\` 为空或不存在，脚本会提示并退出。
