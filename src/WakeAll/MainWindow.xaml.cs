@@ -4,7 +4,6 @@ using System.IO;
 using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Controls;
-using Microsoft.Win32;
 using WakeAll.Models;
 using WakeAll.Services;
 
@@ -137,33 +136,38 @@ public partial class MainWindow : Window
             return;
         }
 
-        var dialog = new OpenFileDialog
+        var dialog = new AddAppDialog(SelectedProfile.Apps.Select(a => (a.Path, a.Arguments)))
         {
-            Title = "选择要加入组合的软件",
-            Filter = "可执行文件或快捷方式 (*.exe;*.lnk)|*.exe;*.lnk|所有文件 (*.*)|*.*",
-            Multiselect = true,
+            Owner = this,
         };
 
-        if (dialog.ShowDialog(this) != true)
+        if (dialog.ShowDialog() != true || dialog.SelectedApps.Count == 0)
         {
             return;
         }
 
-        foreach (var path in dialog.FileNames)
+        var added = 0;
+        foreach (var app in dialog.SelectedApps)
         {
-            if (SelectedProfile.Apps.Any(a => string.Equals(a.Path, path, StringComparison.OrdinalIgnoreCase)))
+            if (SelectedProfile.Apps.Any(a =>
+                    string.Equals(a.Path, app.Path, StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(a.Arguments ?? string.Empty, app.Arguments ?? string.Empty, StringComparison.Ordinal)))
             {
                 continue;
             }
 
             SelectedProfile.Apps.Add(new AppItemViewModel
             {
-                Path = path,
-                Arguments = string.Empty,
+                Path = app.Path,
+                Arguments = app.Arguments ?? string.Empty,
+                AllowRelaunch = false,
             });
+            added++;
         }
 
-        SetStatus("已添加软件，记得保存并同步右键菜单。");
+        SetStatus(added > 0
+            ? $"已添加 {added} 个软件，记得保存并同步右键菜单。"
+            : "所选软件已在组合中。");
     }
 
     private void RemoveApp_Click(object sender, RoutedEventArgs e)
@@ -334,11 +338,30 @@ public sealed class ProfileViewModel : INotifyPropertyChanged
     }
 }
 
-public sealed class AppItemViewModel
+public sealed class AppItemViewModel : INotifyPropertyChanged
 {
+    private bool _allowRelaunch;
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
     public string Path { get; set; } = string.Empty;
 
     public string Arguments { get; set; } = string.Empty;
+
+    public bool AllowRelaunch
+    {
+        get => _allowRelaunch;
+        set
+        {
+            if (_allowRelaunch == value)
+            {
+                return;
+            }
+
+            _allowRelaunch = value;
+            OnPropertyChanged();
+        }
+    }
 
     public string DisplayName =>
         string.IsNullOrWhiteSpace(Path) ? "(空路径)" : System.IO.Path.GetFileName(Path);
@@ -349,6 +372,7 @@ public sealed class AppItemViewModel
         {
             Path = app.Path,
             Arguments = app.Arguments,
+            AllowRelaunch = app.AllowRelaunch,
         };
     }
 
@@ -358,6 +382,12 @@ public sealed class AppItemViewModel
         {
             Path = Path,
             Arguments = Arguments ?? string.Empty,
+            AllowRelaunch = AllowRelaunch,
         };
+    }
+
+    private void OnPropertyChanged([CallerMemberName] string? propertyName = null)
+    {
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
     }
 }

@@ -19,4 +19,6 @@ public sealed class LaunchApp
     public string Path { get; set; } = string.Empty;
 
     public string Arguments { get; set; } = string.Empty;
+
+    public bool AllowRelaunch { get; set; }
 }

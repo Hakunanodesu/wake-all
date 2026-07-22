@@ -43,6 +43,15 @@ public static class LaunchService
             return;
         }
 
+        if (!app.AllowRelaunch)
+        {
+            var executablePath = ResolveExecutablePath(app.Path);
+            if (!string.IsNullOrWhiteSpace(executablePath) && IsProcessRunning(executablePath))
+            {
+                return;
+            }
+        }
+
         var startInfo = new ProcessStartInfo
         {
             FileName = app.Path,
@@ -51,5 +60,61 @@ public static class LaunchService
         };
 
         Process.Start(startInfo);
+    }
+
+    private static string? ResolveExecutablePath(string path)
+    {
+        if (path.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase))
+        {
+            if (ShellLinkService.TryGetTarget(path, out var targetPath, out _)
+                && !string.IsNullOrWhiteSpace(targetPath))
+            {
+                return targetPath;
+            }
+
+            return null;
+        }
+
+        return path;
+    }
+
+    private static bool IsProcessRunning(string executablePath)
+    {
+        string targetFullPath;
+        try
+        {
+            targetFullPath = Path.GetFullPath(executablePath);
+        }
+        catch
+        {
+            return false;
+        }
+
+        foreach (var process in Process.GetProcesses())
+        {
+            try
+            {
+                var modulePath = process.MainModule?.FileName;
+                if (string.IsNullOrWhiteSpace(modulePath))
+                {
+                    continue;
+                }
+
+                if (string.Equals(Path.GetFullPath(modulePath), targetFullPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+            catch
+            {
+                // Access denied or process exited — treat as not matching.
+            }
+            finally
+            {
+                process.Dispose();
+            }
+        }
+
+        return false;
     }
 }
