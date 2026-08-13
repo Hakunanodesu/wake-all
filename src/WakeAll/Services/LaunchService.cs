@@ -31,6 +31,29 @@ public static class LaunchService
         return true;
     }
 
+    public static bool TryLaunchAppByIndex(string profileId, int appIndex, out string? error)
+    {
+        var config = ConfigStore.Load();
+        var profile = config.Profiles.FirstOrDefault(p =>
+            string.Equals(p.Id, profileId, StringComparison.OrdinalIgnoreCase));
+
+        if (profile is null)
+        {
+            error = $"未找到启动组合：{profileId}";
+            return false;
+        }
+
+        if (appIndex < 0 || appIndex >= profile.Apps.Count)
+        {
+            error = $"组合「{profile.Name}」中没有第 {appIndex + 1} 个软件。";
+            return false;
+        }
+
+        LaunchApp(profile.Apps[appIndex]);
+        error = null;
+        return true;
+    }
+
     public static void LaunchApp(LaunchApp app)
     {
         if (string.IsNullOrWhiteSpace(app.Path))

@@ -1,3 +1,4 @@
+using System.IO;
 using Microsoft.Win32;
 using WakeAll.Models;
 
@@ -27,8 +28,7 @@ public static class ShellMenuService
         foreach (var profile in config.Profiles)
         {
             var keyName = $"{index:D3}_{SanitizeKey(profile.Id)}";
-            var command = $"\"{executablePath}\" launch {profile.Id}";
-            WriteCommand(shell, keyName, profile.Name, command, executablePath);
+            WriteProfileMenu(shell, keyName, profile, executablePath);
             index++;
         }
     }
@@ -42,6 +42,49 @@ public static class ShellMenuService
     {
         using var key = Registry.CurrentUser.OpenSubKey(RootPath);
         return key is not null;
+    }
+
+    private static void WriteProfileMenu(
+        RegistryKey shell,
+        string keyName,
+        LaunchProfile profile,
+        string executablePath)
+    {
+        using var item = shell.CreateSubKey(keyName)
+            ?? throw new InvalidOperationException($"无法创建菜单项：{keyName}");
+
+        item.SetValue("MUIVerb", string.IsNullOrWhiteSpace(profile.Name) ? "未命名组合" : profile.Name);
+        item.SetValue("SubCommands", string.Empty);
+        item.SetValue("Icon", executablePath);
+
+        using var nested = item.CreateSubKey("shell")
+            ?? throw new InvalidOperationException($"无法创建组合子菜单：{keyName}");
+
+        WriteCommand(
+            nested,
+            "000_all",
+            "启动全部",
+            $"\"{executablePath}\" launch {profile.Id}",
+            executablePath);
+
+        if (profile.Apps.Count > 0)
+        {
+            using var allItem = nested.OpenSubKey("000_all", writable: true);
+            allItem?.SetValue("SeparatorAfter", string.Empty);
+        }
+
+        var appIndex = 0;
+        foreach (var app in profile.Apps)
+        {
+            var appKey = $"{appIndex + 1:D3}_app";
+            WriteCommand(
+                nested,
+                appKey,
+                app.ResolveDisplayName(),
+                $"\"{executablePath}\" launch-app {profile.Id} {appIndex}",
+                ResolveMenuIcon(app, executablePath));
+            appIndex++;
+        }
     }
 
     private static void WriteCommand(
@@ -61,6 +104,23 @@ public static class ShellMenuService
             ?? throw new InvalidOperationException($"无法创建命令项：{keyName}");
 
         command.SetValue(string.Empty, commandLine);
+    }
+
+    private static string ResolveMenuIcon(LaunchApp app, string fallback)
+    {
+        if (string.IsNullOrWhiteSpace(app.Path) || !File.Exists(app.Path))
+        {
+            return fallback;
+        }
+
+        if (app.Path.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase)
+            && ShellLinkService.TryGetTarget(app.Path, out var targetPath, out _)
+            && File.Exists(targetPath))
+        {
+            return targetPath;
+        }
+
+        return app.Path;
     }
 
     private static string SanitizeKey(string profileId)

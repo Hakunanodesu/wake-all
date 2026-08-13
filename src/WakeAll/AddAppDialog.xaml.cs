@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using Microsoft.Win32;
+using WakeAll.Models;
 using WakeAll.Services;
 
 namespace WakeAll;
@@ -131,7 +132,7 @@ public partial class AddAppDialog : Window
         var browsed = dialog.FileNames
             .Select(path => new InstalledAppInfo
             {
-                Name = System.IO.Path.GetFileName(path),
+                Name = LaunchApp.ResolveDisplayName(null, path),
                 Path = path,
                 Arguments = string.Empty,
             })

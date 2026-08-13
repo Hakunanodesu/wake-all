@@ -158,6 +158,7 @@ public partial class MainWindow : Window
 
             SelectedProfile.Apps.Add(new AppItemViewModel
             {
+                Name = app.Name,
                 Path = app.Path,
                 Arguments = app.Arguments ?? string.Empty,
                 AllowRelaunch = false,
@@ -344,6 +345,8 @@ public sealed class AppItemViewModel : INotifyPropertyChanged
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
+    public string Name { get; set; } = string.Empty;
+
     public string Path { get; set; } = string.Empty;
 
     public string Arguments { get; set; } = string.Empty;
@@ -363,13 +366,13 @@ public sealed class AppItemViewModel : INotifyPropertyChanged
         }
     }
 
-    public string DisplayName =>
-        string.IsNullOrWhiteSpace(Path) ? "(空路径)" : System.IO.Path.GetFileName(Path);
+    public string DisplayName => LaunchApp.ResolveDisplayName(Name, Path);
 
     public static AppItemViewModel FromModel(LaunchApp app)
     {
         return new AppItemViewModel
         {
+            Name = app.Name,
             Path = app.Path,
             Arguments = app.Arguments,
             AllowRelaunch = app.AllowRelaunch,
@@ -380,6 +383,7 @@ public sealed class AppItemViewModel : INotifyPropertyChanged
     {
         return new LaunchApp
         {
+            Name = Name ?? string.Empty,
             Path = Path,
             Arguments = Arguments ?? string.Empty,
             AllowRelaunch = AllowRelaunch,
