@@ -82,7 +82,35 @@ public static class LaunchService
             UseShellExecute = true,
         };
 
+        // ShellExecute leaves the child's working directory at the caller's cwd
+        // when this is empty, which breaks apps that resolve data files relative
+        // to it (e.g. OBS reports "Failed to find locale/en-US.ini").
+        var workingDirectory = ResolveWorkingDirectory(app.Path);
+        if (!string.IsNullOrEmpty(workingDirectory))
+        {
+            startInfo.WorkingDirectory = workingDirectory;
+        }
+
         Process.Start(startInfo);
+    }
+
+    private static string? ResolveWorkingDirectory(string path)
+    {
+        // .lnk carries its own "Start in" directory; let the shell use it.
+        if (path.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        try
+        {
+            var directory = Path.GetDirectoryName(Path.GetFullPath(path));
+            return string.IsNullOrEmpty(directory) ? null : directory;
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     private static string? ResolveExecutablePath(string path)
